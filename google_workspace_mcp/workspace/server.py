@@ -14,10 +14,13 @@ are registered once.
 """
 from __future__ import annotations
 
+import argparse
+import os
 from collections import Counter
 
 from ..calendar import server as calendar
 from ..core import build_server
+from ..core.runtime import DISABLED_TOOLS, KNOWN_TOOLS
 from ..docs import server as docs
 from ..drive import server as drive
 from ..gmail import server as gmail
@@ -30,6 +33,10 @@ mcp = build_server(
     "Google Workspace (Gmail, Calendar, Sheets, Docs, Drive) for one or more Google accounts.\n\n"
     + "\n\n".join(m.mcp.instructions for m in _SERVICES.values() if m.mcp.instructions),
 )
+
+# A typo here would silently leave a tool on.
+if _unknown := DISABLED_TOOLS - KNOWN_TOOLS:
+    raise SystemExit(f"GOOGLE_MCP_DISABLED_TOOLS names unknown tools: {', '.join(sorted(_unknown))}")
 
 _common = {t.name for t in mcp._tool_manager.list_tools()}
 _counts = Counter(
@@ -50,4 +57,14 @@ for _service, _module in _SERVICES.items():
 
 
 def main():
-    mcp.run()
+    parser = argparse.ArgumentParser(prog="gworkspace-mcp")
+    parser.add_argument("--transport", choices=("stdio", "http"), default="stdio")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args()
+    if args.transport == "stdio":
+        mcp.run()
+        return
+    # No auth of its own: keep it on loopback, behind a proxy that has some.
+    os.environ["GOOGLE_MCP_NO_LOCAL_FILES"] = "1"
+    mcp.run("streamable-http", host=args.host, port=args.port, stateless_http=True)

@@ -28,7 +28,17 @@ def _forbidden_roots() -> list[str]:
     return [os.path.realpath(store.GOOGLE_CONFIG_DIR), os.path.realpath(Path.home() / ".google")]
 
 
+def _local_files_off() -> bool:
+    return os.getenv("GOOGLE_MCP_NO_LOCAL_FILES", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def _resolve(path: str) -> str:
+    # Over HTTP a path names a file on the server's host, never the caller's:
+    # reading one would hand out the host's files (/proc/self/environ).
+    if _local_files_off():
+        raise core.InvalidArgumentError(
+            "local files are not available on this server: it runs remotely and cannot see your disk"
+        )
     if not path:
         raise core.InvalidArgumentError("a local path is required")
     real = os.path.realpath(os.path.expanduser(path))
