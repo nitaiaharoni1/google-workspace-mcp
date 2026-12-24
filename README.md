@@ -244,6 +244,14 @@ writes to that directory (downloads then need an explicit path inside it).
 Downloads never replace an existing file unless the call passes
 `overwrite=true`; a clash in the default temp dir gets a new name instead.
 
+## Streamable HTTP
+
+`gworkspace-mcp --transport http [--host 127.0.0.1] [--port 8000]` serves every
+tool at `/mcp`. It has no authentication of its own: keep it on loopback and put
+an authenticating proxy in front. Local file paths are refused over HTTP, since
+they would name files on the server's host. `GOOGLE_MCP_DISABLED_TOOLS=name,name`
+leaves the named tools out, in either transport.
+
 ## Smaller tool set
 
 The full servers expose about 190 tools, and every tool schema costs agent

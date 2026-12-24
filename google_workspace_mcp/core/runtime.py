@@ -37,6 +37,14 @@ if TOOLSET not in ("all", "core"):
     print(f"GOOGLE_MCP_TOOLSET={TOOLSET!r} is not 'all' or 'core'; registering all tools.",
           file=sys.stderr)
 
+# Tool functions left unregistered by name, e.g. permanent deletes on a hosted
+# server. Read once at import, like READONLY.
+DISABLED_TOOLS = frozenset(
+    name.strip() for name in os.getenv("GOOGLE_MCP_DISABLED_TOOLS", "").split(",") if name.strip()
+)
+# Every tool function seen by ``register``, registered or not.
+KNOWN_TOOLS: set[str] = set()
+
 _api_cache: dict = {}
 _lock = threading.Lock()
 
@@ -317,13 +325,15 @@ def register(
     attaching MCP ToolAnnotations derived from the same flags.
 
     Mutating tools are not registered at all when ``GOOGLE_MCP_READONLY`` is set,
-    so they never appear in ``list_tools``. Destructive tools get a clear marker
+    so they never appear in ``list_tools``; nor are the ones named in
+    ``GOOGLE_MCP_DISABLED_TOOLS``. Destructive tools get a clear marker
     appended to their description. With ``GOOGLE_MCP_TOOLSET=core`` only tools
     tagged ``core=True`` are registered.
     """
 
     def deco(fn: Callable) -> Callable:
-        if mutating and READONLY:
+        KNOWN_TOOLS.add(fn.__name__)
+        if (mutating and READONLY) or fn.__name__ in DISABLED_TOOLS:
             return fn  # skip registration entirely
         if TOOLSET == "core" and not core:
             return fn
