@@ -395,6 +395,8 @@ def reply_to_message(
 ) -> dict:
     """Reply to a message; set reply_all=True to reply to all recipients.
 
+    Replying to a message this account sent goes to that message's To recipients.
+
     attachments: list of LOCAL file paths to attach (read from disk server-side).
     html: set True when `body` is HTML. A plain-text fallback is generated.
     Right-to-left text (Hebrew, Arabic) is laid out from the right

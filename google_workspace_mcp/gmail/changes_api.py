@@ -357,8 +357,15 @@ class GmailChangesAPI(GmailAPI):
             self._attach_files(reply, attachments)
         else:
             reply = content
-        # A Reply-To is where the sender asked answers to go.
-        reply_to = _header_value(headers, "Reply-To") or _header_value(headers, "From")
+        if "SENT" in (original.get("labelIds") or []):
+            # Following up on a message this account sent: as in Gmail, it goes
+            # to the people that message went to, not back to this account.
+            reply_to = _header_value(headers, "To")
+            if not reply_to:
+                raise ValueError("The message being answered was sent by this account and has no To recipient")
+        else:
+            # A Reply-To is where the sender asked answers to go.
+            reply_to = _header_value(headers, "Reply-To") or _header_value(headers, "From")
         reply["to"] = address_header(reply_to)
         reply["subject"] = subject
 

@@ -322,3 +322,24 @@ def test_a_reply_goes_to_the_reply_to_address_when_the_sender_set_one():
     api.reply_to_message("orig1", "Thanks")
 
     assert _parsed(service.sent[0])["to"] == "Support <support@example.co.il>"
+
+
+def test_a_reply_to_a_message_this_account_sent_goes_to_its_recipients():
+    original = _original(
+        From="Me <me@example.com>",
+        To="Efrat <efrat@example.co.il>, Eli <eli@example.co.il>",
+        Cc="Vladimir <vlad@example.co.il>",
+        **{"Reply-To": "Me <me@example.com>"},
+    )
+    original["labelIds"] = ["SENT"]
+    service = _Service(send_as=[{"isDefault": True}], original=original)
+    api = _api(service)
+
+    api.reply_to_message("orig1", "Any news?")
+    api.reply_to_message("orig1", "Any news?", reply_all=True)
+
+    alone, everyone = (_parsed(sent) for sent in service.sent)
+    for message in (alone, everyone):
+        assert [a.addr_spec for a in message["to"].addresses] == ["efrat@example.co.il", "eli@example.co.il"]
+    assert alone["cc"] is None
+    assert [a.addr_spec for a in everyone["cc"].addresses] == ["vlad@example.co.il"]
